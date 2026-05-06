@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pro Study Hub v5</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+        
+        :root {
+            --tg-bg: #ffffff;
+            --tg-layer: #f4f4f5;
+            --tg-text: #000000;
+            --tg-muted: #71717a;
+            --tg-border: #e4e4e7;
+            --tg-accent: #3b82f6;
+            --bg-gradient: none;
+        }
+        [data-theme="dark"] {
+            --tg-bg: #0f172a;
+            --tg-layer: #1e293b;
+            --tg-text: #f8fafc;
+            --tg-muted: #94a3b8;
+            --tg-border: #334155;
+            --tg-accent: #3b82f6;
+        }
+
+        body { font-family: 'Inter', sans-serif; background: var(--bg-gradient, var(--tg-bg)); color: var(--tg-text); padding-bottom: 80px; transition: all 0.3s ease; min-height: 100vh; background-attachment: fixed; }
+        
+        .tg-layer { background: var(--tg-layer); border: 1px solid var(--tg-border); backdrop-filter: blur(10px); transition: all 0.2s; }
+        .tg-input { background-color: var(--tg-bg); color: var(--tg-text); border: 1px solid var(--tg-border); width: 100%; padding: 0.75rem; border-radius: 0.75rem; outline: none; transition: border-color 0.2s; }
+        .tg-input:focus { border-color: var(--tg-accent); }
+        .tg-btn { background-color: var(--tg-accent); color: #fff; padding: 0.75rem; border-radius: 0.75rem; font-weight: 600; cursor: pointer; text-align: center; border: none; }
+        
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--tg-muted); border-radius: 10px; }
+
+        .bottom-nav { background-color: var(--tg-layer); border-top: 1px solid var(--tg-border); overflow-x: auto; white-space: nowrap; display: flex; justify-content: start; gap: 1rem; padding: 0.75rem 1rem; }
+        .nav-item { color: var(--tg-muted); min-width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.7rem; font-weight: 500; cursor: pointer; }
+        .nav-item.active { color: var(--tg-accent); }
+
+        /* Flashcards */
+        .flip-card { perspective: 1000px; height: 300px; width: 100%; }
+        .flip-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+        .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 1rem; padding: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow-y: auto; }
+        .flip-card-front { background-color: var(--tg-layer); border: 2px solid var(--tg-border); }
+        .flip-card-back { background-color: var(--tg-accent); color: white; transform: rotateY(180deg); }
+        .img-prev { max-height: 100px; border-radius: 10px; margin: 10px 0; object-fit: cover; }
+        .gradient-btn { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--tg-border); cursor: pointer; }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <header class="sticky top-0 z-40 bg-[var(--tg-layer)] border-b border-[var(--tg-border)] p-4 shadow-sm flex justify-between items-center">
+        <div>
+            <h1 id="hName" class="text-xl font-bold">Study Hub</h1>
+            <p id="hGoal" class="text-xs text-[var(--tg-muted)]"></p>
+        </div>
+        <button onclick="nav('settings')" class="p-2"><i data-lucide="settings"></i></button>
+    </header>
+
+    <main class="p-4 max-w-4xl mx-auto space-y-6">
+
+        <div id="page-cards" class="page-section">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-2xl font-bold"><i data-lucide="layers" class="inline mr-2"></i>Flashcards</h2>
+                <button onclick="openQuizSetup()" class="tg-btn !bg-orange-500 !py-2 !px-4 text-sm"><i data-lucide="play" class="inline w-4 h-4 mr-1"></i> Quiz Mode</button>
+            </div>
+
+            <div class="tg-layer p-2 rounded-lg flex gap-4 text-sm font-bold mb-4 overflow-x-auto">
+                <span id="fcCount" class="text-blue-500">Cards: 0</span>
+                <span id="fcTopics" class="text-purple-500">Topics: 0</span>
+            </div>
+
+            <div class="tg-layer p-4 rounded-xl mb-4">
+                <form id="fcForm" class="space-y-3">
+                    <input type="text" id="fcCat" class="tg-input" placeholder="Subject/Topic Category" required>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <textarea id="fcQ" class="tg-input" rows="2" placeholder="Question" required></textarea>
+                            <input type="file" id="fcQFile" class="text-xs mt-1 w-full text-[var(--tg-muted)]" accept="image/*">
+                        </div>
+                        <div>
+                            <textarea id="fcA" class="tg-input" rows="2" placeholder="Answer" required></textarea>
+                            <input type="file" id="fcAFile" class="text-xs mt-1 w-full text-[var(--tg-muted)]" accept="image/*">
+                        </div>
+                    </div>
+                    <button type="submit" class="tg-btn w-full">Add Flash Card</button>
+                </form>
+            </div>
+
+            <div class="flex gap-2 mb-4 overflow-x-auto pb-2" id="fcFilters"></div>
+            <div id="fcGrid" class="space-y-6"></div>
+        </div>
+
+        <div id="quizSetup" class="hidden fixed inset-0 z-50 bg-[var(--tg-bg)] p-6">
+            <h3 class="text-2xl font-bold mb-4">Quiz Settings</h3>
+            <div class="space-y-4">
+                <div><label class="block text-sm mb-1 text-[var(--tg-muted)]">Time Duration (Minutes)</label><input type="number" id="quizDur" class="tg-input" value="5"></div>
+                <div><label class="block text-sm mb-1 text-[var(--tg-muted)]">Select Topic</label><select id="quizCat" class="tg-input"></select></div>
+                <button onclick="startQuiz()" class="tg-btn w-full !bg-green-600 !py-3 text-lg mt-4">Start Quiz</button>
+                <button onclick="document.getElementById('quizSetup').classList.add('hidden')" class="w-full text-[var(--tg-muted)] mt-2 py-2">Cancel</button>
+            </div>
+        </div>
+
+        <div id="quizPlay" class="hidden fixed inset-0 z-50 bg-[var(--tg-bg)] p-6 flex flex-col h-screen">
+            <div class="flex justify-between items-center mb-6">
+                <div class="text-2xl font-bold text-red-500" id="quizTimer">05:00</div>
+                <div class="text-xl font-bold text-[var(--tg-accent)]" id="quizScoreDisplay">Score: 0</div>
+            </div>
+            
+            <div id="quizCardArea" class="flex-1 tg-layer rounded-2xl p-6 flex flex-col justify-center items-center text-center overflow-y-auto mb-6 border-2 border-[var(--tg-border)] shadow-lg">
+                </div>
+            
+            <div id="quizControls" class="mb-4">
+                </div>
+
+            <button onclick="endQuiz()" class="w-full py-3 text-red-500 font-bold border border-red-500 rounded-xl">End Quiz Early</button>
+        </div>
+
+
+        <div id="page-calendar" class="page-section hidden">
+            <div class="tg-layer p-5 rounded-2xl mb-6 border-2 border-[var(--tg-accent)]">
+                <h3 class="font-bold text-[var(--tg-accent)] mb-3">Event Countdowns</h3>
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="cdName" class="tg-input w-1/2" placeholder="Ex: 2026 A/L">
+                    <input type="date" id="cdDate" class="tg-input w-1/3">
+                    <button onclick="addCountdown()" class="tg-btn w-1/6">+</button>
+                </div>
+                <div id="cdList" class="space-y-3"></div>
+            </div>
+
+            <h2 class="text-2xl font-bold mb-4">Daily Tasks Planner</h2>
+            <div class="tg-layer p-4 rounded-xl mb-4">
+                <label class="block text-xs text-[var(--tg-muted)] mb-1">Select Date</label>
+                <input type="date" id="taskCalendar" class="tg-input mb-4" onchange="renderTasks()">
+                <form id="taskForm" class="flex gap-2">
+                    <select id="taskTime" class="tg-input w-1/3"><option>Morning</option><option>Evening</option><option>Night</option></select>
+                    <input type="text" id="taskText" class="tg-input w-2/3" placeholder="Add task..." required>
+                    <button type="submit" class="tg-btn px-4"><i data-lucide="plus"></i></button>
+                </form>
+            </div>
+            <div id="tasksContainer" class="space-y-2"></div>
+        </div>
+
+        <div id="page-pomodoro" class="page-section hidden text-center pt-10">
+            <h2 class="text-2xl font-bold mb-8"><i data-lucide="timer" class="inline w-6 h-6"></i> Pomodoro</h2>
+            <div class="text-7xl font-bold text-[var(--tg-accent)] mb-6" id="pomoTime">25:00</div>
+            <div class="flex justify-center gap-4">
+                <button onclick="togglePomo()" id="pomoBtn" class="tg-btn w-32">Start</button>
+                <button onclick="resetPomo()" class="tg-btn bg-red-500 w-32">Reset</button>
+            </div>
+        </div>
+
+        <div id="page-syllabus" class="page-section hidden">
+            <h2 class="text-2xl font-bold mb-4"><i data-lucide="book-open" class="inline w-6 h-6"></i> Syllabus Progress</h2>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="sylSubInput" class="tg-input" placeholder="Add New Subject">
+                <button onclick="addSylSubject()" class="tg-btn px-4"><i data-lucide="plus"></i></button>
+            </div>
+            <div id="sylGrid" class="space-y-4"></div>
+        </div>
+
+        <div id="page-sleep" class="page-section hidden">
+            <h2 class="text-2xl font-bold mb-4"><i data-lucide="moon" class="inline w-6 h-6"></i> Sleep Tracker</h2>
+            <div class="tg-layer p-4 rounded-xl mb-6 grid grid-cols-2 gap-4">
+                <div><label class="text-xs text-[var(--tg-muted)]">Bed Time</label><input type="time" id="sleepStart" class="tg-input"></div>
+                <div><label class="text-xs text-[var(--tg-muted)]">Wake Time</label><input type="time" id="sleepEnd" class="tg-input"></div>
+                <button onclick="addSleep()" class="tg-btn col-span-2">Log Sleep</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="tg-layer p-4 rounded-xl flex justify-center"><canvas id="sleepPieChart" width="200" height="200"></canvas></div>
+                <div id="sleepLogList" class="space-y-2 overflow-y-auto max-h-60"></div>
+            </div>
+        </div>
+
+        <div id="page-progress" class="page-section hidden">
+            <h2 class="text-2xl font-bold mb-4"><i data-lucide="trending-up" class="inline w-6 h-6"></i> Stats & Papers</h2>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="progSubInput" class="tg-input" placeholder="Subject Name">
+                <button onclick="addProgSubject()" class="tg-btn px-4"><i data-lucide="plus"></i></button>
+            </div>
+            <div id="progGrid" class="grid grid-cols-2 gap-4"></div>
+        </div>
+
+        <div id="statsOverlay" class="hidden fixed inset-0 z-50 bg-[var(--tg-bg)] overflow-y-auto p-4 pb-20">
+            <button onclick="closeStats()" class="mb-4 text-[var(--tg-muted)]"><i data-lucide="arrow-left" class="inline"></i> Back</button>
+            <h3 id="statsOverlayTitle" class="text-2xl font-bold mb-4"></h3>
+            
+            <div class="tg-layer p-4 rounded-xl mb-6 space-y-3">
+                <input type="text" id="markName" class="tg-input" placeholder="Paper Name (e.g. Unit 1 Test)">
+                <div class="flex gap-2">
+                    <select id="paperCat" class="tg-input w-2/3">
+                        <option value="TERM">Term Test Paper</option>
+                        <option value="CLASS">Class Paper</option>
+                        <option value="PAST">Past Paper</option>
+                        <option value="MODEL">Model Paper</option>
+                    </select>
+                    <input type="number" id="markVal" class="tg-input w-1/3" placeholder="%">
+                </div>
+                <button onclick="addMark()" class="tg-btn w-full">Save Result</button>
+            </div>
+
+            <div class="tg-layer p-4 rounded-xl mb-6 w-full max-w-full overflow-x-auto"><canvas id="barChart" height="250"></canvas></div>
+            <div id="marksList" class="space-y-2 max-h-[40vh] overflow-y-auto"></div>
+        </div>
+
+        <div id="page-settings" class="page-section hidden">
+            <h2 class="text-2xl font-bold mb-4"><i data-lucide="settings" class="inline w-6 h-6"></i> Settings</h2>
+            
+            <div class="tg-layer p-4 rounded-xl space-y-3 mb-6">
+                <h3 class="font-bold border-b border-[var(--tg-border)] pb-2">Profile Details</h3>
+                <input type="text" id="set-name" class="tg-input" placeholder="Name">
+                <input type="text" id="set-goal" class="tg-input" placeholder="Target / Goal">
+                <button onclick="saveProfile()" class="tg-btn w-full">Save Profile</button>
+            </div>
+
+            <div class="tg-layer p-4 rounded-xl space-y-4 mb-6">
+                <h3 class="font-bold border-b border-[var(--tg-border)] pb-2">Appearance & Theme</h3>
+                <div class="flex justify-between items-center">
+                    <span>Dark/Light Mode</span>
+                    <button onclick="toggleTheme()" class="tg-btn !p-2 !rounded-full"><i data-lucide="moon" class="w-5 h-5"></i></button>
+                </div>
+                <div>
+                    <span class="block mb-3 text-sm text-[var(--tg-muted)]">Background Gradient</span>
+                    <div class="flex gap-3">
+                        <div onclick="setGrad('none')" class="gradient-btn bg-slate-800 border-dashed border-gray-500"></div>
+                        <div onclick="setGrad('linear-gradient(to right bottom, #0f172a, #1e1b4b)')" class="gradient-btn" style="background: linear-gradient(to right bottom, #0f172a, #1e1b4b)"></div>
+                        <div onclick="setGrad('linear-gradient(to right bottom, #0f172a, #064e3b)')" class="gradient-btn" style="background: linear-gradient(to right bottom, #0f172a, #064e3b)"></div>
+                        <div onclick="setGrad('linear-gradient(to right bottom, #171717, #7f1d1d)')" class="gradient-btn" style="background: linear-gradient(to right bottom, #171717, #7f1d1d)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="resetApp()" class="w-full bg-red-600 text-white p-3 rounded-xl font-bold"><i data-lucide="alert-triangle" class="inline w-5 h-5"></i> Factory Reset Data</button>
+        </div>
+
+    </main>
+
+    <nav class="bottom-nav fixed bottom-0 w-full z-40 shadow-[0_-4px_10px_rgba(0,0,0,0.1)]">
+        <button onclick="nav('cards')" class="nav-item active" id="nav-cards"><i data-lucide="layers"></i>Cards</button>
+        <button onclick="nav('calendar')" class="nav-item" id="nav-calendar"><i data-lucide="calendar-check"></i>Tasks</button>
+        <button onclick="nav('pomodoro')" class="nav-item" id="nav-pomodoro"><i data-lucide="timer"></i>Timer</button>
+        <button onclick="nav('syllabus')" class="nav-item" id="nav-syllabus"><i data-lucide="book-open"></i>Syllabus</button>
+        <button onclick="nav('sleep')" class="nav-item" id="nav-sleep"><i data-lucide="moon"></i>Sleep</button>
+        <button onclick="nav('progress')" class="nav-item" id="nav-progress"><i data-lucide="trending-up"></i>Stats</button>
+    </nav>
+
+    <script>
+        // Database
+        let db = JSON.parse(localStorage.getItem('studyDB_v5')) || {
+            profile: { name: 'Student', goal: 'A/L Target', theme: 'dark', grad: 'none' },
+            cards: [], tasks: {}, syllabus: [], sleep: [], stats: [], countdowns: []
+        };
+        const saveDB = () => localStorage.setItem('studyDB_v5', JSON.stringify(db));
+
+        // Navigation & Init
+        const initUI = () => {
+            document.body.setAttribute('data-theme', db.profile.theme);
+            document.documentElement.style.setProperty('--bg-gradient', db.profile.grad || 'none');
+            document.getElementById('hName').innerText = db.profile.name;
+            document.getElementById('hGoal').innerText = db.profile.goal;
+            document.getElementById('set-name').value = db.profile.name;
+            document.getElementById('set-goal').value = db.profile.goal;
+            document.getElementById('taskCalendar').value = new Date().toISOString().split('T')[0];
+            
+            renderCards(); renderCountdowns(); renderTasks(); renderSyllabus(); renderSleep(); renderStats();
+            lucide.createIcons();
+        };
+
+        const nav = (id) => {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`page-${id}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`nav-${id}`).classList.add('active');
+            window.scrollTo(0,0);
+        };
+
+        // Settings Logic
+        const saveProfile = () => { db.profile.name = document.getElementById('set-name').value; db.profile.goal = document.getElementById('set-goal').value; saveDB(); initUI(); };
+        const toggleTheme = () => { db.profile.theme = db.profile.theme === 'dark' ? 'light' : 'dark'; saveDB(); initUI(); };
+        const setGrad = (g) => { db.profile.grad = g; saveDB(); initUI(); };
+        const resetApp = () => { if(confirm("Are you sure? This will clear ALL data.")) { localStorage.removeItem('studyDB_v5'); location.reload(); } };
+
+        // --- FLASHCARDS LOGIC ---
+        const toBase64 = file => new Promise(res => { if(!file) return res(null); const r = new FileReader(); r.onload = e => res(e.target.result); r.readAsDataURL(file); });
+
+        document.getElementById('fcForm').onsubmit = async (e) => {
+            e.preventDefault();
+            db.cards.push({
+                id: Date.now(), cat: document.getElementById('fcCat').value,
+                q: document.getElementById('fcQ').value, a: document.getElementById('fcA').value,
+                qImg: await toBase64(document.getElementById('fcQFile').files[0]),
+                aImg: await toBase64(document.getElementById('fcAFile').files[0])
+            });
+            saveDB(); renderCards(); e.target.reset();
+        };
+
+        const renderCards = (filter = 'All') => {
+            const grid = document.getElementById('fcGrid'); grid.innerHTML = '';
+            const filtered = filter === 'All' ? db.cards : db.cards.filter(c => c.cat === filter);
+            document.getElementById('fcCount').innerText = `Cards: ${db.cards.length}`;
+            const topics = [...new Set(db.cards.map(c => c.cat))];
+            document.getElementById('fcTopics').innerText = `Topics: ${topics.length}`;
+
+            let filtersHTML = `<button onclick="renderCards('All')" class="bg-[var(--tg-layer)] border border-[var(--tg-border)] px-3 py-1 rounded-full text-xs whitespace-nowrap">All</button>`;
+            topics.forEach(t => filtersHTML += `<button onclick="renderCards('${t}')" class="bg-[var(--tg-layer)] border border-[var(--tg-border)] px-3 py-1 rounded-full text-xs whitespace-nowrap">${t}</button>`);
+            document.getElementById('fcFilters').innerHTML = filtersHTML;
+
+            filtered.forEach(c => {
+                grid.innerHTML += `
+                    <div class="flip-card">
+                        <div class="flip-card-inner cursor-pointer" onclick="this.parentElement.classList.toggle('flipped')">
+                            <div class="flip-card-front">
+                                <span class="text-xs text-[var(--tg-muted)] mb-2 uppercase">${c.cat}</span>
+                                <p class="font-bold text-lg">${c.q}</p>
+                                ${c.qImg ? `<img src="${c.qImg}" class="img-prev">` : ''}
+                            </div>
+                            <div class="flip-card-back">
+                                <p class="text-lg">${c.a}</p>
+                                ${c.aImg ? `<img src="${c.aImg}" class="img-prev bg-white">` : ''}
+                                <button onclick="event.stopPropagation(); delCard(${c.id})" class="absolute top-4 right-4 bg-red-500 text-white rounded p-1"><i data-lucide="trash" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+                    </div>`;
+            });
+            lucide.createIcons();
+        };
+        const delCard = id => { db.cards = db.cards.filter(c => c.id !== id); saveDB(); renderCards(); };
+
+        // --- QUIZ MODE LOGIC ---
+        let qCards = [], qTimer, qIdx = 0, qScore = 0;
+        
+        const openQuizSetup = () => {
+            const sel = document.getElementById('quizCat'); sel.innerHTML = '<option>All</option>';
+            [...new Set(db.cards.map(c => c.cat))].forEach(t => sel.innerHTML += `<option>${t}</option>`);
+            document.getElementById('quizSetup').classList.remove('hidden');
+        };
+
+        const startQuiz = () => {
+            const dur = parseInt(document.getElementById('quizDur').value) || 5;
+            const cat = document.getElementById('quizCat').value;
+            
+            qCards = cat === 'All' ? [...db.cards] : db.cards.filter(c => c.cat === cat);
+            if(qCards.length === 0) return alert("No flashcards found in this category!");
+            
+            qCards.sort(() => Math.random() - 0.5); // Shuffle Array
+            qIdx = 0; qScore = 0;
+            
+            document.getElementById('quizSetup').classList.add('hidden');
+            document.getElementById('quizPlay').classList.remove('hidden');
+            updateQuizScoreUI();
+            
+            let timeSec = dur * 60;
+            const formatT = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+            document.getElementById('quizTimer').innerText = formatT(timeSec);
+            
+            clearInterval(qTimer);
+            qTimer = setInterval(() => {
+                timeSec--;
+                document.getElementById('quizTimer').innerText = formatT(timeSec);
+                if(timeSec <= 0) endQuiz();
+            }, 1000);
+
+            showQuizQuestion();
+        };
+
+        const updateQuizScoreUI = () => document.getElementById('quizScoreDisplay').innerText = `Score: ${qScore} / ${qIdx}`;
+
+        const showQuizQuestion = () => {
+            if(qIdx >= qCards.length) return endQuiz();
+            const c = qCards[qIdx];
+            document.getElementById('quizCardArea').innerHTML = `
+                <h3 class="text-2xl font-bold mb-4">${c.q}</h3>
+                ${c.qImg ? `<img src="${c.qImg}" class="max-h-40 rounded-xl">` : ''}
+            `;
+            document.getElementById('quizControls').innerHTML = `<button onclick="showQuizAnswer()" class="tg-btn w-full !py-4 text-lg">Show Answer</button>`;
+        };
+
+        const showQuizAnswer = () => {
+            const c = qCards[qIdx];
+            document.getElementById('quizCardArea').innerHTML += `
+                <hr class="w-full border-[var(--tg-border)] my-6">
+                <h3 class="text-xl font-bold text-[var(--tg-accent)] mb-4">${c.a}</h3>
+                ${c.aImg ? `<img src="${c.aImg}" class="max-h-40 rounded-xl bg-white p-1">` : ''}
+            `;
+            document.getElementById('quizControls').innerHTML = `
+                <div class="flex gap-4">
+                    <button onclick="nextQuizCard(false)" class="tg-btn w-1/2 !bg-red-500 !py-4 text-lg"><i data-lucide="x-circle" class="inline w-5 h-5 mr-1"></i> Forgot</button>
+                    <button onclick="nextQuizCard(true)" class="tg-btn w-1/2 !bg-green-500 !py-4 text-lg"><i data-lucide="check-circle-2" class="inline w-5 h-5 mr-1"></i> Remembered</button>
+                </div>
+            `;
+            lucide.createIcons();
+        };
+
+        const nextQuizCard = (correct) => {
+            if(correct) qScore++;
+            qIdx++;
+            updateQuizScoreUI();
+            showQuizQuestion();
+        };
+
+        const endQuiz = () => {
+            clearInterval(qTimer);
+            document.getElementById('quizPlay').classList.add('hidden');
+            alert(`Quiz Completed!\n\nYour Score: ${qScore} out of ${qIdx} cards.`);
+            renderCards(); // Refresh original view
+        };
+
+        // --- TASKS & COUNTDOWNS ---
+        const addCountdown = () => {
+            const n = document.getElementById('cdName').value, d = document.getElementById('cdDate').value;
+            if(!n || !d) return;
+            db.countdowns.push({ id: Date.now(), name: n, date: d });
+            saveDB(); renderCountdowns();
+        };
+
+        const renderCountdowns = () => {
+            const list = document.getElementById('cdList'); list.innerHTML = '';
+            db.countdowns.forEach(c => {
+                list.innerHTML += `<div class="bg-[var(--tg-bg)] p-3 rounded-xl border border-[var(--tg-border)] mb-2">
+                    <div class="flex justify-between items-center mb-1"><strong class="text-sm font-black text-[var(--tg-accent)] uppercase">${c.name}</strong><button onclick="delCd(${c.id})" class="text-red-500"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+                    <div id="timer-${c.id}" class="text-xl font-bold font-mono tracking-wider flex justify-between"></div>
+                </div>`;
+            });
+            lucide.createIcons();
+        };
+        const delCd = id => { db.countdowns = db.countdowns.filter(c => c.id !== id); saveDB(); renderCountdowns(); };
+
+        setInterval(() => {
+            db.countdowns.forEach(c => {
+                const diff = new Date(c.date).getTime() - Date.now();
+                const el = document.getElementById(`timer-${c.id}`);
+                if(!el) return;
+                if(diff < 0) { el.innerText = "EXAM ARRIVED!"; return; }
+                const days = Math.floor(diff / 864e5), hrs = Math.floor((diff%864e5)/36e5), mins = Math.floor((diff%36e5)/6e4), secs = Math.floor((diff%6e4)/1000);
+                el.innerHTML = `<span>${days}d</span>:<span>${hrs.toString().padStart(2,'0')}h</span>:<span>${mins.toString().padStart(2,'0')}m</span>:<span class="text-red-500">${secs.toString().padStart(2,'0')}s</span>`;
+            });
+        }, 1000);
+
+        document.getElementById('taskForm').onsubmit = (e) => {
+            e.preventDefault();
+            const date = document.getElementById('taskCalendar').value;
+            if(!date) return alert("Select a date!");
+            if(!db.tasks[date]) db.tasks[date] = [];
+            db.tasks[date].push({ id: Date.now(), t: document.getElementById('taskTime').value, txt: document.getElementById('taskText').value, d: false });
+            saveDB(); renderTasks(); document.getElementById('taskText').value='';
+        };
+
+        const renderTasks = () => {
+            const date = document.getElementById('taskCalendar').value;
+            const cont = document.getElementById('tasksContainer'); cont.innerHTML = '';
+            if(!db.tasks[date] || db.tasks[date].length === 0) { cont.innerHTML = "<p class='text-center text-sm text-[var(--tg-muted)] mt-4'>No tasks scheduled.</p>"; return; }
+            db.tasks[date].forEach(t => {
+                cont.innerHTML += `<div class="tg-layer p-3 rounded-lg flex justify-between items-center cursor-pointer border border-[var(--tg-border)]" onclick="togTask('${date}', ${t.id})">
+                    <span class="${t.d ? 'line-through text-[var(--tg-muted)]' : 'font-medium'} flex items-center gap-2"><i data-lucide="${t.d?'check-circle-2':'circle'}" class="w-4 h-4 ${t.d?'text-green-500':''}"></i> <span class="text-xs font-bold text-[var(--tg-accent)]">[${t.t}]</span> ${t.txt}</span>
+                    <button onclick="event.stopPropagation(); delTask('${date}', ${t.id})" class="text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>`;
+            });
+            lucide.createIcons();
+        };
+        const togTask = (d, id) => { const t = db.tasks[d].find(x => x.id === id); t.d = !t.d; saveDB(); renderTasks(); };
+        const delTask = (d, id) => { db.tasks[d] = db.tasks[d].filter(x => x.id !== id); saveDB(); renderTasks(); };
+
+        // --- STATS LOGIC ---
+        let cStatId = null, statChart = null;
+        const addProgSubject = () => { const v = document.getElementById('progSubInput').value; if(v){ db.stats.push({id:Date.now(), name:v, marks:[]}); saveDB(); document.getElementById('progSubInput').value=''; renderStats(); }};
+        const renderStats = () => {
+            const g = document.getElementById('progGrid'); g.innerHTML = '';
+            db.stats.forEach(s => g.innerHTML += `<div class="tg-layer p-4 rounded-xl text-center cursor-pointer hover:border-[var(--tg-accent)] border border-[var(--tg-border)]" onclick="openStats(${s.id})"><h3 class="font-bold text-lg text-[var(--tg-accent)]">${s.name}</h3><p class="text-xs text-[var(--tg-muted)]">${s.marks.length} Papers</p></div>`);
+        };
+        
+        const openStats = (id) => {
+            cStatId = id; const s = db.stats.find(x => x.id === id);
+            document.getElementById('statsOverlayTitle').innerText = s.name;
+            document.getElementById('statsOverlay').classList.remove('hidden');
+            renderMarks();
+        };
+        const addMark = () => {
+            const n = document.getElementById('markName').value, c = document.getElementById('paperCat').value, v = parseFloat(document.getElementById('markVal').value);
+            if(!n || isNaN(v)) return;
+            db.stats.find(x => x.id === cStatId).marks.push({id:Date.now(), n, c, v}); saveDB();
+            document.getElementById('markName').value=''; document.getElementById('markVal').value=''; renderMarks();
+        };
+        const renderMarks = () => {
+            const s = db.stats.find(x => x.id === cStatId);
+            const marksList = document.getElementById('marksList'); marksList.innerHTML = '';
+            const colors = { TERM: '#3b82f6', CLASS: '#a855f7', PAST: '#ef4444', MODEL: '#22c55e' };
+            const labels = { TERM: 'Term Test', CLASS: 'Class', PAST: 'Past Paper', MODEL: 'Model Paper' };
+            
+            s.marks.forEach(m => {
+                marksList.innerHTML += `<div class="bg-[var(--tg-layer)] p-3 rounded-lg border border-[var(--tg-border)] flex flex-col mb-2">
+                    <div class="flex justify-between items-center"><span class="font-bold">${m.n}</span><span class="text-lg font-black" style="color:${colors[m.c]}">${m.v}%</span></div>
+                    <span class="text-[10px] text-[var(--tg-muted)] uppercase tracking-wide flex items-center gap-1"><div class="w-2 h-2 rounded-full" style="background:${colors[m.c]}"></div> ${labels[m.c]}</span>
+                </div>`;
+            });
+
+            if(statChart) statChart.destroy();
+            const isDark = db.profile.theme === 'dark';
+            statChart = new Chart(document.getElementById('barChart'), {
+                type: 'bar',
+                data: { labels: s.marks.map(m => m.n), datasets: [{ label: 'Marks', data: s.marks.map(m => m.v), backgroundColor: s.marks.map(m => colors[m.c]), borderRadius: 4 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { max: 100, grid: {color: isDark?'#334155':'#e2e8f0'}, ticks: {color: isDark?'#94a3b8':'#64748b'} }, x: { grid:{display:false}, ticks: {color: isDark?'#94a3b8':'#64748b'} } }, plugins: { legend:{display:false} } }
+            });
+        };
+        const closeStats = () => document.getElementById('statsOverlay').classList.add('hidden');
+
+        // --- POMODORO LOGIC ---
+        let pTimer, pTime=1500, pRun=false;
+        const updatePomo = () => document.getElementById('pomoTime').innerText = `${Math.floor(pTime/60).toString().padStart(2,'0')}:${(pTime%60).toString().padStart(2,'0')}`;
+        const togglePomo = () => { pRun = !pRun; document.getElementById('pomoBtn').innerText = pRun ? "Pause" : "Start"; if(pRun) pTimer = setInterval(()=>{ pTime--; updatePomo(); if(pTime<=0) resetPomo(); }, 1000); else clearInterval(pTimer); };
+        const resetPomo = () => { clearInterval(pTimer); pRun=false; pTime=1500; updatePomo(); document.getElementById('pomoBtn').innerText = "Start"; };
+
+        // --- SYLLABUS LOGIC ---
+        const addSylSubject = () => { const v=document.getElementById('sylSubInput').value; if(!v) return; db.syllabus.push({ id: Date.now(), name: v, units: [] }); saveDB(); document.getElementById('sylSubInput').value=''; renderSyllabus(); };
+        const renderSyllabus = () => {
+            const g = document.getElementById('sylGrid'); g.innerHTML = '';
+            db.syllabus.forEach((s, sIdx) => {
+                const total = s.units.length + s.units.reduce((a,c)=>a+c.tasks.length,0);
+                const done = s.units.filter(x=>x.d).length + s.units.reduce((a,c)=>a+c.tasks.filter(x=>x.d).length,0);
+                const pct = total === 0 ? 0 : Math.round((done/total)*100);
+                let uh = '';
+                s.units.forEach((u, uIdx) => {
+                    let th = '';
+                    u.tasks.forEach((t, tIdx) => th += `<div class="flex justify-between items-center pl-6 text-sm mt-1 text-[var(--tg-muted)]"><span class="${t.d?'line-through text-green-500':''} cursor-pointer" onclick="togSylTask(${sIdx},${uIdx},${tIdx})">- ${t.name}</span><button onclick="delSylTask(${sIdx},${uIdx},${tIdx})" class="text-red-400 text-xs">Del</button></div>`);
+                    uh += `<div class="mt-2 border-l-2 border-[var(--tg-border)] pl-3"><div class="flex justify-between items-center bg-[var(--tg-bg)] p-2 rounded border border-[var(--tg-border)]"><span class="${u.d?'line-through text-[var(--tg-accent)]':''} font-medium cursor-pointer" onclick="togSylUnit(${sIdx},${uIdx})">${u.name}</span><div class="flex gap-2"><button onclick="addSylTask(${sIdx},${uIdx})" class="text-xs text-[var(--tg-accent)]">+Task</button><button onclick="delSylUnit(${sIdx},${uIdx})" class="text-xs text-red-400">Del</button></div></div>${th}</div>`;
+                });
+                g.innerHTML += `<div class="tg-layer p-4 rounded-xl border border-[var(--tg-border)]"><div class="flex justify-between items-center font-bold text-lg border-b border-[var(--tg-border)] pb-2 mb-2"><span>${s.name} <span class="text-xs ml-2 bg-[var(--tg-accent)] text-white px-2 py-0.5 rounded-full">${pct}%</span></span><div class="flex gap-3"><button onclick="addSylUnit(${sIdx})" class="text-[var(--tg-accent)]"><i data-lucide="plus-circle" class="w-5 h-5"></i></button><button onclick="delSylSub(${sIdx})" class="text-red-500"><i data-lucide="trash" class="w-5 h-5"></i></button></div></div>${uh}</div>`;
+            });
+            lucide.createIcons();
+        };
+        const addSylUnit = sIdx => { const n=prompt("Unit Name:"); if(n){ db.syllabus[sIdx].units.push({name:n, d:false, tasks:[]}); saveDB(); renderSyllabus(); }};
+        const addSylTask = (sIdx, uIdx) => { const n=prompt("Sub Task:"); if(n){ db.syllabus[sIdx].units[uIdx].tasks.push({name:n, d:false}); saveDB(); renderSyllabus(); }};
+        const togSylUnit = (sIdx, uIdx) => { db.syllabus[sIdx].units[uIdx].d = !db.syllabus[sIdx].units[uIdx].d; saveDB(); renderSyllabus(); };
+        const togSylTask = (s, u, t) => { db.syllabus[s].units[u].tasks[t].d = !db.syllabus[s].units[u].tasks[t].d; saveDB(); renderSyllabus(); };
+        const delSylSub = sIdx => { db.syllabus.splice(sIdx,1); saveDB(); renderSyllabus(); };
+        const delSylUnit = (s, u) => { db.syllabus[s].units.splice(u,1); saveDB(); renderSyllabus(); };
+        const delSylTask = (s, u, t) => { db.syllabus[s].units[u].tasks.splice(t,1); saveDB(); renderSyllabus(); };
+
+        // --- SLEEP TRACKER ---
+        let sleepPie;
+        const addSleep = () => {
+            const s=document.getElementById('sleepStart').value, e=document.getElementById('sleepEnd').value;
+            if(!s || !e) return;
+            let start = new Date(`1970-01-01T${s}Z`), end = new Date(`1970-01-01T${e}Z`);
+            if(end < start) end.setDate(end.getDate() + 1);
+            const hrs = (end - start) / 36e5;
+            let col = hrs < 4 ? '#ef4444' : (hrs <= 6 ? '#f59e0b' : '#22c55e');
+            db.sleep.unshift({ id: Date.now(), d: new Date().toLocaleDateString(), hrs: hrs.toFixed(1), col });
+            if(db.sleep.length > 30) db.sleep.pop();
+            saveDB(); renderSleep();
+        };
+        const renderSleep = () => {
+            const l = document.getElementById('sleepLogList'); l.innerHTML = '';
+            let counts = {r:0, y:0, g:0};
+            db.sleep.forEach(s => {
+                if(s.col === '#ef4444') counts.r++; else if(s.col === '#f59e0b') counts.y++; else counts.g++;
+                l.innerHTML += `<div class="tg-layer p-2 rounded flex justify-between items-center text-sm border border-[var(--tg-border)] mb-2"><span class="text-[var(--tg-muted)]">${s.d}</span><span style="color:${s.col}" class="font-bold text-lg">${s.hrs} h</span><button onclick="db.sleep=db.sleep.filter(x=>x.id!==${s.id}); saveDB(); renderSleep();" class="text-red-500 ml-2"><i data-lucide="x" class="w-4 h-4"></i></button></div>`;
+            });
+            lucide.createIcons();
+            if(sleepPie) sleepPie.destroy();
+            sleepPie = new Chart(document.getElementById('sleepPieChart'), { type: 'doughnut', data: { labels: ['<4h', '4-6h', '>6h'], datasets: [{ data: [counts.r, counts.y, counts.g], backgroundColor: ['#ef4444', '#f59e0b', '#22c55e'], borderWidth: 0 }] }, options: { plugins: { legend: { position: 'bottom', labels: { color: db.profile.theme === 'dark' ? '#fff' : '#000'} } }, cutout: '70%' } });
+        };
+
+        window.onload = initUI;
+    </script>
+</body>
+</html>
